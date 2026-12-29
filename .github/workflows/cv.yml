@@ -1,0 +1,47 @@
+# Turns main.tex into a PDF and puts it online each time Overleaf syncs here:
+# https://waritwij.github.io/CV/Warit-Wijitworasart-CV.pdf
+name: Build CV
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # adds a "Run workflow" button on the Actions page
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cv
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LaTeX
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends latexmk texlive-latex-extra texlive-fonts-extra texlive-fonts-recommended > /dev/null
+      - name: Build the PDF
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=build main.tex
+          mkdir site
+          cp build/main.pdf site/Warit-Wijitworasart-CV.pdf
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  publish:
+    needs: build
+    if: github.event.repository.has_pages # skipped until Pages is switched on
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://waritwij.github.io/CV/Warit-Wijitworasart-CV.pdf
+    steps:
+      - uses: actions/deploy-pages@v5
